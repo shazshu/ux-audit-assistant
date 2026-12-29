@@ -4,7 +4,9 @@
 
 A skill for **Claude** and **ChatGPT** that audits an interface against Nielsen's 10 usability heuristics and hands you a PDF report. Give it a screenshot, a Figma export or a URL.
 
-**[Download the Skill (ZIP)](ux-audit-assistant.zip)** · [See a sample PDF](examples/skyhopper-audit.pdf) · [Read the instructions it follows](ux-audit-assistant/SKILL.md)
+**[Download for Claude](https://github.com/shazshu/ux-audit-assistant/releases/latest/download/ux-audit-assistant.zip)** · **[Download for ChatGPT](https://github.com/shazshu/ux-audit-assistant/releases/latest/download/ux-audit-assistant-chatgpt-plugin.zip)**
+
+[See a sample PDF](examples/skyhopper-audit.pdf) · [Install steps](#install) · [Read the instructions it follows](ux-audit-assistant/SKILL.md)
 
 ## What you get
 
@@ -29,7 +31,7 @@ The same skill works in both. It follows the open [Agent Skills](https://agentsk
 
 ### Claude on the web or desktop
 
-1. Download [`ux-audit-assistant.zip`](ux-audit-assistant.zip). Don't unzip it.
+1. Download [`ux-audit-assistant.zip`](https://github.com/shazshu/ux-audit-assistant/releases/latest/download/ux-audit-assistant.zip). Don't unzip it.
 2. In Claude, open **Settings > Capabilities** and turn on code execution and file creation. The PDF needs it.
 3. Open [claude.ai/plugins](https://claude.ai/plugins), choose **Add > Upload plugin**, and select the ZIP. If your sidebar says **Customize**, go to **Customize > Skills** and choose **Upload skill**.
 4. Make sure the Skill is turned on.
@@ -49,12 +51,12 @@ Then start Claude Code and type `/ux-audit-assistant`.
 
 ### ChatGPT
 
-1. Download [`ux-audit-assistant-chatgpt-plugin.zip`](ux-audit-assistant-chatgpt-plugin.zip). Don't unzip it.
+1. Download [`ux-audit-assistant-chatgpt-plugin.zip`](https://github.com/shazshu/ux-audit-assistant/releases/latest/download/ux-audit-assistant-chatgpt-plugin.zip). Don't unzip it.
 2. Open **Plugins** in the sidebar, add a new plugin and choose the ZIP.
 3. Select **Add plugin**, then start a new chat.
 4. Type `@` and pick **UX Audit Assistant**, then attach your screen.
 
-If you're on the **Skills** tab and choose **Upload from your computer**, use [`ux-audit-assistant.zip`](ux-audit-assistant.zip) instead. What you can upload depends on your plan and workspace settings.
+If you're on the **Skills** tab and choose **Upload from your computer**, use [`ux-audit-assistant.zip`](https://github.com/shazshu/ux-audit-assistant/releases/latest/download/ux-audit-assistant.zip) instead. What you can upload depends on your plan and workspace settings.
 
 ### Codex
 
@@ -112,9 +114,11 @@ The script makes no network requests.
 
 ## Contribute
 
-Found an invented issue, a missed problem or an odd severity rating? Open an issue with the screenshot and the audit. Remove any private data first.
+Found an invented issue, a missed problem or an odd severity rating? [Open an issue](https://github.com/shazshu/ux-audit-assistant/issues) with the screenshot and the audit. Remove any private data first.
 
 ## Credits and licence
+
+Made by [Shahzil Akhtar](https://github.com/shazshu).
 
 The method is based on Jakob Nielsen's [10 usability heuristics](https://www.nngroup.com/articles/ten-usability-heuristics/) and [severity ratings](https://www.nngroup.com/articles/how-to-rate-the-severity-of-usability-problems/). This is an independent project, not affiliated with or endorsed by Nielsen Norman Group, Anthropic or OpenAI.
 
