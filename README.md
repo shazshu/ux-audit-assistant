@@ -1,4 +1,4 @@
-![UX Audit Assistant: a booking form marked up with seven numbered usability issues](assets/banner.png)
+![UX Audit Assistant: a booking form drawn in dots, with four major problems in orange and three minor ones in yellow](assets/banner.png)
 
 # UX Audit Assistant
 
@@ -107,7 +107,7 @@ These screens are fictional and were made for this project.
 ux-audit-assistant/
 ├── SKILL.md               the audit method, severity scale and report format
 ├── scripts/make_pdf.py    turns the finished audit into a designed PDF
-└── fonts/                 Montserrat, so the PDF looks the same everywhere
+└── fonts/                 Stack Sans and JetBrains Mono, so the PDF looks the same everywhere
 ```
 
 The script makes no network requests.
@@ -122,6 +122,6 @@ Made by [Shahzil Akhtar](https://github.com/shazshu).
 
 The method is based on Jakob Nielsen's [10 usability heuristics](https://www.nngroup.com/articles/ten-usability-heuristics/) and [severity ratings](https://www.nngroup.com/articles/how-to-rate-the-severity-of-usability-problems/). This is an independent project, not affiliated with or endorsed by Nielsen Norman Group, Anthropic or OpenAI.
 
-Released under the [MIT License](LICENSE). The bundled Montserrat fonts use the [SIL Open Font License](ux-audit-assistant/fonts/OFL.txt).
+Released under the [MIT License](LICENSE). The bundled Stack Sans and JetBrains Mono fonts use the SIL Open Font License ([Stack Sans](ux-audit-assistant/fonts/OFL-StackSans.txt), [JetBrains Mono](ux-audit-assistant/fonts/OFL-JetBrainsMono.txt)).
 
 To match your own brand, change the colours under "Design tokens" at the top of `make_pdf.py`.

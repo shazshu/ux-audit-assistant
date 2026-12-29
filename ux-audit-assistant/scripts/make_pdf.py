@@ -30,19 +30,19 @@ except ImportError:
     sys.exit("reportlab is not installed. Run: pip install reportlab")
 
 # ---------- Design tokens ----------
-PINE, INK, MUTED, FAINT = map(HexColor, ("#0C3B37", "#16211F", "#55645F", "#A9B5B0"))
-LINE, MIST, MINT, MINT_TEXT, LEAF = map(HexColor, ("#D9E0DC", "#F2F5F3", "#DDF0E6", "#BFDCD0", "#0B6B57"))
+INK, MUTED, FAINT = map(HexColor, ("#0D0D0D", "#5C5C59", "#A3A39F"))
+LINE, MIST, PAPER, GRID, ON_DARK = map(HexColor, ("#DCDCD9", "#F3F3F1", "#EDEDEB", "#1C1C1C", "#CFCFCB"))
 # level: (fill, text on fill, word)
-SEVERITY = {4: ("#A3123A", "#FFFFFF", "Catastrophe"), 3: ("#D3451F", "#FFFFFF", "Major"),
-            2: ("#F4B740", "#16211F", "Minor"), 1: ("#C5D3DD", "#16211F", "Cosmetic")}
+SEVERITY = {4: ("#B8001F", "#FFFFFF", "Catastrophe"), 3: ("#FF4D00", "#0D0D0D", "Major"),
+            2: ("#FFC93C", "#0D0D0D", "Minor"), 1: ("#D3D3CF", "#0D0D0D", "Cosmetic")}
 VERDICTS = {"Not ready": 4, "Needs revision": 3, "Ready after minor fixes": 2, "Ready": 0}
-READY = ("#9BE0B8", "#0C3B37")
+READY = ("#F2F2F0", "#0D0D0D")
 EDGE, RAIL = 54, 104  # page margin, and the left column that holds labels
 
 ISSUE = re.compile(r"^###\s+(U\d+)\.\s+(.*?),?\s*Severity\s+([1-4])\s*$", re.I)
 HERE = os.path.dirname(os.path.abspath(__file__))
 FONTS = [  # pattern, then light, regular, bold, italic
-    (os.path.join(HERE, "..", "fonts", "Montserrat-%s.ttf"), "Light", "Regular", "SemiBold", "Italic"),
+    (os.path.join(HERE, "..", "fonts", "StackSansText-%s.ttf"), "Light", "Regular", "SemiBold", "Regular"),
     ("/usr/share/fonts/truetype/dejavu/DejaVuSans%s.ttf", "", "", "-Bold", "-Oblique"),
     ("/System/Library/Fonts/Supplemental/Arial%s.ttf", "", "", " Bold", " Italic"),
     ("C:/Windows/Fonts/arial%s.ttf", "", "", "bd", "i"),
@@ -63,11 +63,18 @@ def load_fonts(text):
         if best is None or missing < best[0]:
             best = (missing, paths, glyphs)
     if best is None:
-        return "Helvetica", "Helvetica", "Helvetica-Bold", None
+        return "Helvetica", "Helvetica", "Helvetica-Bold", "Helvetica-Bold", "Helvetica", None
     for name, path in zip(("UX-L", "UX", "UX-B", "UX-I"), best[1]):
         pdfmetrics.registerFont(TTFont(name, path))
     pdfmetrics.registerFontFamily("UX", normal="UX", bold="UX-B", italic="UX-I", boldItalic="UX-B")
-    return "UX-L", "UX", "UX-B", best[2]
+    display, mono = "UX-B", "UX"
+    if best[1][1].endswith("StackSansText-Regular.ttf"):  # the matching heading and label fonts
+        for name, file in (("UX-D", "StackSansHeadline-SemiBold.ttf"), ("UX-M", "JetBrainsMono-Medium.ttf")):
+            path = os.path.join(HERE, "..", "fonts", file)
+            if os.path.exists(path):
+                pdfmetrics.registerFont(TTFont(name, path))
+                display, mono = (name, mono) if name == "UX-D" else (display, name)
+    return "UX-L", "UX", "UX-B", display, mono, best[2]
 
 
 def missing_characters(text, glyphs):
@@ -84,9 +91,15 @@ def missing_characters(text, glyphs):
     return sorted({ch for ch in text if not ok(ch)})
 
 
+def curly(text):
+    """Turn straight quotes into typographic ones."""
+    text = re.sub(r'(^|[\s(\[/*—–-])"', "\\1“", text).replace('"', "”")
+    return re.sub(r"(^|[\s(\[/*“—–-])'(?=\w)", "\\1‘", text).replace("'", "’")
+
+
 def inline(text):
-    text = escape(text.strip())
-    text = re.sub(r"\[([^\]]+)\]\((https?://[^)\s]+)\)", r'<link href="\2" color="#0B6B57">\1</link>', text)
+    text = escape(curly(text.strip()))
+    text = re.sub(r"\[([^\]]+)\]\((https?://[^)\s]+)\)", r'<link href="\2" color="#0D0D0D">\1</link>', text)
     text = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", text)
     text = re.sub(r"(?<![\w*])\*([^*\s][^*]*?)\*(?![\w*])", r"<i>\1</i>", text)
     return re.sub(r"`([^`]+)`", r"\1", text)
@@ -243,11 +256,11 @@ class Status(Flowable):
         if self.kind == "issue":
             c.setFillColor(HexColor(SEVERITY[3][0]))
             c.circle(5.5, 5, 5.5, stroke=0, fill=1)
-            c.setStrokeColor(white)
+            c.setStrokeColor(INK)
             c.line(5.5, 4.8, 5.5, 7.6)
             c.line(5.5, 2.4, 5.5, 2.4)
         elif self.kind == "ok":
-            c.setStrokeColor(LEAF)
+            c.setStrokeColor(INK)
             c.lines([(1, 5, 4, 2), (4, 2, 10, 8.5)])
         elif self.kind == "na":
             c.setStrokeColor(FAINT)
@@ -270,7 +283,7 @@ class Chips(Flowable):
         c = self.canv
         for n, uid in enumerate(self.ids):
             x, y = 32 * (n % self.per), self.height - 16 - 19 * (n // self.per)
-            fill, text, _ = SEVERITY.get(self.levels.get(uid), ("#D9E0DC", "#16211F", ""))
+            fill, text, _ = SEVERITY.get(self.levels.get(uid), ("#DCDCD9", "#0D0D0D", ""))
             c.setFillColor(HexColor(fill))
             c.roundRect(x, y, 28, 16, 3, stroke=0, fill=1)
             c.setFillColor(HexColor(text))
@@ -293,7 +306,7 @@ class Effort(Flowable):
         c, x = self.canv, 0
         if self.n:
             for n in range(3):
-                c.setFillColor(PINE if n < self.n else LINE)
+                c.setFillColor(INK if n < self.n else LINE)
                 c.rect(n * 7, 3, 5, 4 + 3 * n, stroke=0, fill=1)
             x = 28
         c.setFillColor(INK)
@@ -304,9 +317,9 @@ class Effort(Flowable):
 class Rail(Flowable):
     """Takes no space; draws the severity tile in the left column."""
 
-    def __init__(self, level, font):
+    def __init__(self, level, display, font):
         super().__init__()
-        self.level, self.font = level, font
+        self.level, self.display, self.font = level, display, font
 
     def wrap(self, *_):
         return 0, 0
@@ -317,7 +330,7 @@ class Rail(Flowable):
         c.setFillColor(HexColor(fill))
         c.roundRect(-RAIL, -64, 78, 62, 5, stroke=0, fill=1)
         c.setFillColor(HexColor(text))
-        c.setFont(self.font, 27)
+        c.setFont(self.display, 30)
         c.drawString(-RAIL + 10, -34, str(self.level))
         c.setFont(self.font, 8.4)
         c.drawString(-RAIL + 10, -53, word)
@@ -326,9 +339,12 @@ class Rail(Flowable):
 class Heading(Flowable):
     """Section heading: rule, number in the left column, title, PDF bookmark."""
 
-    def __init__(self, number, para, title, light):
+    def __init__(self, number, para, title, mono):
         super().__init__()
-        self.number, self.para, self.title, self.light = number, para, title, light
+        self.number, self.para, self.title, self.mono = number, para, title, mono
+
+    def getSpaceBefore(self):
+        return 18  # ignored at the top of a page
 
     def wrap(self, w, h):
         self.w = w
@@ -338,12 +354,13 @@ class Heading(Flowable):
 
     def draw(self):
         c = self.canv
-        c.setStrokeColor(PINE)
-        c.setLineWidth(1.25)
+        c.setStrokeColor(INK)
+        c.setLineWidth(1)
         c.line(0, self.height, self.w, self.height)
-        c.setFillColor(LEAF)
-        c.setFont(self.light, 20)
-        c.drawString(0, self.height - 32, self.number)
+        if self.number:
+            c.setFillColor(MUTED)
+            c.setFont(self.mono, 11)
+            c.drawString(0, self.height - 29.5, f"[ {self.number} ]")
         self.para.drawOn(c, RAIL, 12)
         key = f"s{id(self)}"
         c.bookmarkPage(key)
@@ -362,7 +379,7 @@ def split_label(text):
 
 
 def build(md, out, images, size, date):
-    light, font, bold, glyphs = load_fonts(md)
+    light, font, bold, display, mono, glyphs = load_fonts(md)
     title, blocks = parse(md)
     verdict, provisional = find_verdict(blocks)
     for note in check(blocks, verdict):
@@ -382,21 +399,21 @@ def build(md, out, images, size, date):
     v_fill, v_text = SEVERITY[level][:2] if level else READY
 
     def style(**kw):
-        base = dict(fontName=font, fontSize=9.2, leading=14.7, textColor=INK, splitLongWords=1)
+        base = dict(fontName=font, fontSize=10, leading=14.7, textColor=INK, splitLongWords=1)
         base.update(kw)
         return ParagraphStyle("s", **base)
     body = style(spaceAfter=7)
-    lead = style(fontName=light, fontSize=12.6, leading=19.9, textColor=PINE, spaceAfter=8)
-    label = style(fontName=bold, fontSize=8.4, leading=14.7, textColor=MUTED)
-    h2 = style(fontName=bold, fontSize=18.9, leading=24.2, textColor=PINE)
+    lead = style(fontSize=12.6, leading=19.4, textColor=INK, spaceAfter=8)
+    label = style(fontName=bold, fontSize=9, leading=14.7, textColor=MUTED)
+    h2 = style(fontName=display, fontSize=20, leading=24.2)
     h3 = style(fontName=bold, fontSize=10.8, leading=15.5, spaceBefore=6, spaceAfter=4)
-    meta = style(fontSize=8.4, leading=12.6, textColor=MUTED, spaceAfter=2)
-    issue_title = style(fontName=bold, fontSize=13.5, leading=18.4, spaceAfter=7)
-    note = style(fontSize=8.4, leading=13.2, textColor=MUTED, spaceAfter=2)
-    cell = style(fontSize=8.4, leading=12.2)
-    cell_b = style(fontName=bold, fontSize=8.4, leading=12.2)
-    head = style(fontSize=7.9, leading=11.6, textColor=MUTED)
-    fix_title = style(fontName=bold, fontSize=9.7, leading=14.1)
+    meta = style(fontSize=9, leading=12.6, textColor=MUTED, spaceAfter=2)
+    issue_title = style(fontName=display, fontSize=14.6, leading=18.4, spaceAfter=7)
+    note = style(fontSize=9, leading=13.2, textColor=MUTED, spaceAfter=2)
+    cell = style(fontSize=9, leading=12.2)
+    cell_b = style(fontName=bold, fontSize=9, leading=12.2)
+    head = style(fontSize=8.5, leading=11.6, textColor=MUTED)
+    fix_title = style(fontName=bold, fontSize=10.4, leading=14.1)
 
     def grid(rows, widths, pad=6, rule=LINE, header=False, extra=()):
         t = Table(rows, colWidths=widths, repeatRows=1 if header else 0, hAlign="LEFT")
@@ -419,13 +436,14 @@ def build(md, out, images, size, date):
         s.leftIndent += RAIL
         return [Paragraph(para.text, s)]
 
-    def panel(heading, text, fill, color):
-        heads = style(fontName=bold, fontSize=8.4, leading=12.6, textColor=color)
-        inner = [Paragraph(inline(heading), heads), Spacer(1, 1.5), Paragraph(inline(cap(text)), style(fontSize=9.2, leading=14.4))]
+    def panel(heading, text, fill, color, border=None):
+        heads = style(fontName=bold, fontSize=9, leading=12.6, textColor=color)
+        inner = [Paragraph(inline(heading), heads), Spacer(1, 1.5), Paragraph(inline(cap(text)), style(fontSize=10, leading=14.4))]
         if len(text) > 2000:
             return inner
         t = Table([[inner]], colWidths=[main])
-        t.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), fill), ("ROUNDEDCORNERS", [5] * 4),
+        t.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), fill), ("ROUNDEDCORNERS", [7] * 4),
+                               *([("BOX", (0, 0), (-1, -1), 1.1, border)] if border else []),
                                ("LEFTPADDING", (0, 0), (-1, -1), 12), ("RIGHTPADDING", (0, 0), (-1, -1), 12),
                                ("TOPPADDING", (0, 0), (-1, -1), 6), ("BOTTOMPADDING", (0, 0), (-1, -1), 9)]))
         return [t]
@@ -436,7 +454,7 @@ def build(md, out, images, size, date):
         evidence, heuristic = find("evidence"), find("heuristic")
         why, reason, fix = find("why"), find("severity"), find("fix", "recommend")
         used = [f for f in (evidence, heuristic, why, reason, fix) if f]
-        flow = [Rail(lvl, bold), Paragraph(f"<b>{uid}</b>" + (f"&nbsp;&nbsp;&nbsp;{inline('Heuristic ' + heuristic[1])}" if heuristic else ""), meta),
+        flow = [Rail(lvl, display, bold), Paragraph(f"<b>{uid}</b>" + (f"&nbsp;&nbsp;&nbsp;{inline('Heuristic ' + heuristic[1])}" if heuristic else ""), meta),
                 Paragraph(inline(text), issue_title)]
         if evidence:
             kind = re.search(r"\((.+?)\)", evidence[0])
@@ -449,7 +467,7 @@ def build(md, out, images, size, date):
         if reason:
             flow.append(Paragraph(f"<b>Why severity {lvl}:</b> {inline(reason[1])}", note))
         if fix:
-            flow += [Spacer(1, 7)] + panel("Fix", fix[1], MINT, LEAF)
+            flow += [Spacer(1, 7)] + panel("Fix", fix[1], white, INK, INK)
         # The column shift is a table-free indent, so long cards can still break across pages.
         return KeepTogether([Shift(f) for f in flow] + [Spacer(1, 20)])
 
@@ -480,7 +498,7 @@ def build(md, out, images, size, date):
     def generic_table(rows):
         """Each column fits its longest word; spare width goes to the longest text."""
         cols = len(rows[0])
-        measure = lambda t: pdfmetrics.stringWidth(t, bold, 8.4)
+        measure = lambda t: pdfmetrics.stringWidth(t, bold, 9)
         least, extra = [], []
         for c in range(cols):
             texts = [plain(r[c]) for r in rows]
@@ -502,7 +520,7 @@ def build(md, out, images, size, date):
         return grid(out_rows, [22, 152, 17, 78, width - 269], 5.2, header=True, extra=[("RIGHTPADDING", (2, 0), (2, -1), 0)])
 
     def fixes_table(rows):
-        number = style(fontName=light, fontSize=16.2, leading=14.5, textColor=LEAF)
+        number = style(fontName=display, fontSize=15, leading=14.5)
         out_rows = [[Paragraph(inline(c), head) for c in rows[0]]]
         for r in rows[1:]:
             ids = re.findall(r"U\d+", r[2])
@@ -519,22 +537,59 @@ def build(md, out, images, size, date):
         elif inside and kind == "p" and not reason and verdict:
             reason = re.sub(r"^\(?provisional\)?[:.,]?\s*", "", split_label(value)[1], flags=re.I)
 
+    def dots(c, x, y, w, h, step=7, dot=4):
+        """The quiet grid behind the cover."""
+        path = c.beginPath()
+        for col in range(int(w // step) + 1):
+            for row in range(int(h // step) + 1):
+                path.rect(x + col * step, y + row * step, dot, dot)
+        c.setFillColor(GRID)
+        c.drawPath(path, stroke=0, fill=1)
+
     def cover(c, doc):
         c.saveState()
-        fs = 42
+        inset, gap, tile, pad = 16, 8, 112, 32
+        x0, y0 = inset, inset + tile + gap
+        pw, ph = W - 2 * inset, H - inset - y0
+        x, inner = x0 + pad, pw - 2 * pad
+        c.setFillColor(PAPER)
+        c.rect(-2, -2, W + 4, H + 4, stroke=0, fill=1)
+        c.saveState()
+        clip = c.beginPath()
+        clip.roundRect(x0, y0, pw, ph, 20)
+        c.clipPath(clip, stroke=0, fill=0)
+        c.setFillColor(INK)
+        c.rect(x0, y0, pw, ph, stroke=0, fill=1)
+        dots(c, x0 + 1, y0 + 2, pw, ph)
+        c.restoreState()
+
+        top = H - inset - pad - 8
+        c.setFillColor(ON_DARK)
+        c.setFont(mono, 10)
+        c.drawString(x, top, "[ UX audit ]")
+        c.drawRightString(x + inner, top, date)
+        fs = 48
         while True:
-            t = Paragraph(escape(name), style(fontName=bold, fontSize=fs, leading=fs * 1.06, textColor=white))
-            th = t.wrap(width * .94, H)[1]
-            if th <= fs * 1.06 * (2 if fs > 34 else 3) + 1 or fs <= 22:
+            t = Paragraph(escape(curly(name)), style(fontName=display, fontSize=fs, leading=fs * 1.02, textColor=white))
+            th = t.wrap(inner, H)[1]
+            if th <= fs * 1.02 * (2 if fs > 34 else 3) + 1 or fs <= 22:
                 break
             fs -= 2
-        why = Paragraph(inline(cap(reason)), style(fontName=light, fontSize=12.2, leading=18.9, textColor=MINT_TEXT)) if reason and len(reason) < 420 else None
-        wh = why.wrap(width * .82, H)[1] if why else 0
-        y_title = H - EDGE - 52
-        y_tag = y_title - th - 52
-        y_why = y_tag - 16 - wh
-        y_pic = y_why - 30
-        floor = EDGE + 104  # severity counts live below this line
+        y = top - 30 - th
+        t.drawOn(c, x, y)
+        y -= 54
+        if verdict_text:
+            tw = pdfmetrics.stringWidth(verdict_text, bold, 12) + 24
+            c.setFillColor(HexColor(v_fill))
+            c.roundRect(x, y, tw, 28, 8, stroke=0, fill=1)
+            c.setFillColor(HexColor(v_text))
+            c.setFont(bold, 12)
+            c.drawString(x + 12, y + 10, verdict_text)
+        if reason and len(reason) < 420:
+            why = Paragraph(inline(cap(reason)), style(fontSize=12, leading=17.6, textColor=HexColor("#E4E4E1")))
+            wh = why.wrap(inner * .84, H)[1]
+            y -= 16 + wh
+            why.drawOn(c, x, y)
         shown = []
         for p in pics[:3]:
             tall = p.height / p.width > 2.2
@@ -542,40 +597,24 @@ def build(md, out, images, size, date):
             if shown and sum(q.width / q.height for q in shown + [p]) > 2.6:
                 break  # another screen would make them all too small to read
             shown.append(p)
-        row = Screens(shown, width, max(y_pic - floor, 60)) if shown else None
-        edge = y_pic - row.height * .55 if row else floor + 6
-        c.setFillColor(PINE)
-        c.rect(-2, edge, W + 4, H - edge + 2, stroke=0, fill=1)
-        c.setFillColor(MINT_TEXT)
-        c.setFont(bold, 9.5)
-        c.drawString(EDGE, H - EDGE - 6, "UX audit")
-        c.setFont(font, 9.5)
-        c.drawRightString(W - EDGE, H - EDGE - 6, date)
-        t.drawOn(c, EDGE, y_title - th)
-        if verdict_text:
-            tw = pdfmetrics.stringWidth(verdict_text, bold, 11.7) + 24
-            c.setFillColor(HexColor(v_fill))
-            c.roundRect(EDGE, y_tag, tw, 27, 4, stroke=0, fill=1)
-            c.setFillColor(HexColor(v_text))
-            c.setFont(bold, 11.7)
-            c.drawString(EDGE + 12, y_tag + 9, verdict_text)
-        if why:
-            why.drawOn(c, EDGE, y_why)
-        if row:
+        if shown:
+            row = Screens(shown, inner, max(y - 26 - y0 - pad, 60))
             row.canv = c
-            row.drawOn(c, EDGE, y_pic - row.height)
-        gap = 14
-        col = (width - 3 * gap) / 4
+            row.drawOn(c, x, y0 + pad)
+
+        tw = (pw - 3 * gap) / 4
         for n, lvl in enumerate((4, 3, 2, 1)):
-            x, count = EDGE + n * (col + gap), sum(1 for v in levels.values() if v == lvl)
-            c.setFillColor(HexColor(SEVERITY[lvl][0]) if count else LINE)
-            c.rect(x, EDGE + 62, col, 5, stroke=0, fill=1)
-            c.setFillColor(INK if count else FAINT)
-            c.setFont(light, 32.4)
-            c.drawString(x - 1, EDGE + 22, str(count))
-            c.setFillColor(INK if count else MUTED)
-            c.setFont(font, 8.8)
-            c.drawString(x, EDGE + 2, f"{SEVERITY[lvl][2]}, severity {lvl}")
+            tx, count = x0 + n * (tw + gap), sum(1 for v in levels.values() if v == lvl)
+            fill, text, word = SEVERITY[lvl]
+            c.setFillColor(HexColor(fill) if count else white)
+            c.roundRect(tx, inset, tw, tile, 16, stroke=0, fill=1)
+            c.setFillColor(HexColor(text) if count else MUTED)
+            c.setFont(display, 46)
+            c.drawString(tx + 13, inset + 42, str(count))
+            c.setFont(bold, 10)
+            c.drawString(tx + 14, inset + 24, word)
+            c.setFont(font, 8.6)
+            c.drawString(tx + 14, inset + 12.5, f"Severity {lvl}")
         c.restoreState()
 
     def later(c, doc):
@@ -609,9 +648,7 @@ def build(md, out, images, size, date):
             m = re.match(r"^(\d+)[.)]\s*(.*)$", value)
             number, text = (m[1], m[2]) if m else ("", value)
             section = number
-            if len(story) > 2:
-                story.append(Spacer(1, 18))
-            story += [CondPageBreak(room(i, section)), Heading(number, Paragraph(inline(text), h2), text, light), Spacer(1, 6)]
+            story += [CondPageBreak(room(i, section)), Heading(number, Paragraph(inline(text), h2), text, mono), Spacer(1, 6)]
         elif kind == "h3":
             story += [CondPageBreak(60), *indent(Paragraph(inline(value), h3))]
         elif kind == "issue":
@@ -629,13 +666,13 @@ def build(md, out, images, size, date):
             elif value[0] == "•":
                 story += indent(Paragraph("•&nbsp;&nbsp;" + inline(value[1]), body))
             else:
-                story.append(grid([["", Paragraph(value[0].rstrip("."), style(fontName=bold, textColor=LEAF)), Paragraph(inline(value[1]), body)]], [RAIL, 20, main - 20], 1.5, None))
+                story.append(grid([["", Paragraph(value[0].rstrip("."), style(fontName=bold, textColor=MUTED)), Paragraph(inline(value[1]), body)]], [RAIL, 20, main - 20], 1.5, None))
         elif section == "7" and verdict and plain(value).startswith((verdict, "Provisional")):
-            inner = [Paragraph(escape(verdict_text), style(fontName=bold, fontSize=21.6, leading=28.1, textColor=white, spaceAfter=5)),
-                     Paragraph(inline(cap(reason)), style(fontName=light, fontSize=11.2, leading=17.9, textColor=MINT_TEXT))]
+            inner = [Paragraph(escape(verdict_text), style(fontName=display, fontSize=21.6, leading=28.1, textColor=white, spaceAfter=5)),
+                     Paragraph(inline(cap(reason)), style(fontSize=11.2, leading=17.4, textColor=ON_DARK))]
             if len(reason) < 2000:
                 t = Table([[inner]], colWidths=[width])
-                t.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), PINE), ("ROUNDEDCORNERS", [6] * 4),
+                t.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), INK), ("ROUNDEDCORNERS", [14] * 4),
                                        ("LEFTPADDING", (0, 0), (-1, -1), 20), ("RIGHTPADDING", (0, 0), (-1, -1), 40),
                                        ("TOPPADDING", (0, 0), (-1, -1), 14), ("BOTTOMPADDING", (0, 0), (-1, -1), 20)]))
                 story += [t, Spacer(1, 18)]
@@ -657,7 +694,7 @@ def build(md, out, images, size, date):
 
     # Full screens, when the cover can't show them properly
     if len(pics) > 1 or any(p.height / p.width > 2.2 for p in pics):
-        story += [PageBreak(), Heading("", Paragraph("Reviewed screens", h2), "Reviewed screens", light), Spacer(1, 6)]
+        story += [PageBreak(), Heading("", Paragraph("Reviewed screens", h2), "Reviewed screens", mono), Spacer(1, 6)]
         caption = style(fontName=bold, fontSize=9.5, leading=14.5, spaceAfter=6)
         n = 0
         while n < len(pics):
